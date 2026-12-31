@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { buildSeed } from './seed';
+import { buildSeed, DB_VERSION } from './seed';
 import type { DB } from './types';
 
 const DATA_DIR = process.env.CABINET_DATA_DIR ?? path.join(process.cwd(), 'data');
@@ -30,6 +30,27 @@ async function persist(db: DB) {
   cacheStamp = await stamp();
 }
 
+function normalize(db: DB): DB {
+  return {
+    ...db,
+    version: DB_VERSION,
+    services: db.services ?? [],
+    appointments: db.appointments ?? [],
+    tasks: db.tasks ?? [],
+    documents: db.documents ?? [],
+    interactions: db.interactions ?? [],
+    transactions: (db.transactions ?? []).map((txn) => ({ ...txn, appointmentId: txn.appointmentId ?? null })),
+    clients: (db.clients ?? []).map((client) => ({
+      ...client,
+      tags: client.tags ?? [],
+      telegram: client.telegram ?? '',
+      birthDate: client.birthDate ?? '',
+      source: client.source ?? 'other',
+      note: client.note ?? '',
+    })),
+  };
+}
+
 export async function readDb(): Promise<DB> {
   if (loading) return loading;
 
@@ -44,7 +65,15 @@ export async function readDb(): Promise<DB> {
         await persist(seeded);
         return seeded;
       }
-      cache = JSON.parse(await fs.readFile(DB_FILE, 'utf8')) as DB;
+      const parsed = JSON.parse(await fs.readFile(DB_FILE, 'utf8')) as DB;
+      if (parsed.version !== DB_VERSION) {
+        // Schema changed: rebuild the demo store instead of migrating mock data.
+        const seeded = buildSeed();
+        cache = seeded;
+        await persist(seeded);
+        return seeded;
+      }
+      cache = normalize(parsed);
       cacheStamp = current;
       return cache;
     } finally {

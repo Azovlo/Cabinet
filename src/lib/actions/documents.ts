@@ -82,6 +82,7 @@ export async function updateDocumentStatusAction(documentId: string, status: Doc
           currency: document.currency,
           date: new Date().toISOString(),
           documentId: document.id,
+          appointmentId: null,
         });
       }
     }
@@ -134,6 +135,9 @@ export async function getDocumentSuggestionsAction(
     return { suggestions: [], estimate: 0, documentsCount: 0, paidTotal: 0 };
   }
   const clientDocuments = db.documents.filter((document) => document.clientId === clientId);
+  const visitsCount = db.appointments.filter(
+    (appointment) => appointment.clientId === clientId && appointment.status === 'done'
+  ).length;
   const paidTotal = db.transactions
     .filter((txn) => txn.clientId === clientId)
     .reduce((sum, txn) => sum + txn.amount, 0);
@@ -144,8 +148,9 @@ export async function getDocumentSuggestionsAction(
       template,
       documentsCount: clientDocuments.length,
       paidTotal,
+      visitsCount,
     }),
-    estimate: estimateAmount(template, client, clientDocuments.length),
+    estimate: estimateAmount(template, client, visitsCount),
     documentsCount: clientDocuments.length,
     paidTotal,
   };

@@ -13,113 +13,130 @@ export interface AssistantContext {
   template: TemplateId;
   documentsCount: number;
   paidTotal: number;
+  visitsCount: number;
 }
 
 /**
- * Heuristic assistant. Runs fully offline so the demo needs no API key;
- * swap the body of `suggestDocumentFields` for an LLM call when a key is available.
+ * Offline assistant: reads the client card and suggests what to put into the document.
+ * Swap the body for an LLM call when an API key is available.
  */
-export function suggestDocumentFields({ client, template, documentsCount, paidTotal }: AssistantContext): FieldSuggestion[] {
+export function suggestDocumentFields({
+  client,
+  template,
+  documentsCount,
+  paidTotal,
+  visitsCount,
+}: AssistantContext): FieldSuggestion[] {
   const suggestions: FieldSuggestion[] = [];
-  const isFirstDeal = documentsCount === 0;
-  const isLead = client.status === 'lead';
-
-  if (client.inn && client.address) {
-    suggestions.push({
-      field: 'requisites',
-      label: 'Полные реквизиты клиента',
-      include: true,
-      reason: 'ИНН и адрес заполнены — можно указать их в преамбуле и разделе «Реквизиты сторон».',
-    });
-  } else {
-    const missing = [!client.inn && 'ИНН', !client.address && 'адрес'].filter(Boolean).join(' и ');
-    suggestions.push({
-      field: 'requisites',
-      label: 'Полные реквизиты клиента',
-      include: false,
-      reason: `Не заполнено: ${missing}. В документе будет пометка «уточняется» — запросите данные до отправки.`,
-    });
-  }
+  const isNewcomer = visitsCount === 0;
+  const isRegular = visitsCount >= 4;
+  const hasContacts = Boolean(client.phone || client.telegram);
 
   suggestions.push(
-    client.bio
+    hasContacts
       ? {
-          field: 'scope',
-          label: 'Описание задач клиента в разделе «Предмет»',
+          field: 'contacts',
+          label: 'Контакты клиента в шапке',
           include: true,
-          reason: 'В карточке клиента есть описание — оно подставлено в состав услуг, чтобы документ не был общим.',
+          reason: `Телефон${client.telegram ? ' и Telegram' : ''} заполнены — клиенту будет проще сверить документ со своей записью.`,
         }
       : {
-          field: 'scope',
-          label: 'Описание задач клиента в разделе «Предмет»',
+          field: 'contacts',
+          label: 'Контакты клиента в шапке',
           include: false,
-          reason: 'Описание в карточке пустое — добавьте его, иначе документ останется шаблонным.',
+          reason: 'Нет ни телефона, ни Telegram — документ некуда отправить. Заполните контакты в карточке.',
         }
   );
 
-  if (isLead || isFirstDeal) {
+  suggestions.push(
+    client.note
+      ? {
+          field: 'scope',
+          label: 'Запрос клиента в разделе «Содержание»',
+          include: true,
+          reason: 'В карточке есть описание запроса — оно подставляется в документ, чтобы не было общих формулировок.',
+        }
+      : {
+          field: 'scope',
+          label: 'Запрос клиента в разделе «Содержание»',
+          include: false,
+          reason: 'Описание пустое — документ останется шаблонным. Добавьте пару строк о запросе.',
+        }
+  );
+
+  if (template !== 'consent' && !documentsCount) {
     suggestions.push({
-      field: 'prepayment',
-      label: 'Предоплата 50%',
+      field: 'consent',
+      label: 'Согласие на обработку данных',
       include: true,
-      reason: 'Нет истории платежей по клиенту — предоплата снижает риск.',
-    });
-    suggestions.push({
-      field: 'discount',
-      label: 'Скидка 10% на первый проект',
-      include: true,
-      reason: 'Клиент на этапе лида, скидка помогает закрыть сделку. В документ добавлено примечание о скидке.',
-    });
-  } else {
-    suggestions.push({
-      field: 'prepayment',
-      label: 'Предоплата 50%',
-      include: false,
-      reason: `Клиент уже оплатил ${paidTotal > 0 ? 'услуги' : 'счета'} и имеет историю — предложите отсрочку 14 дней вместо предоплаты.`,
+      reason: 'Перед первой работой нужно согласие по 152-ФЗ: в документе есть пункт об обработке данных.',
     });
   }
 
-  if (isFirstDeal && template !== 'nda') {
+  if (isNewcomer) {
     suggestions.push({
-      field: 'nda',
-      label: 'Отдельное NDA перед передачей данных',
+      field: 'prepayment',
+      label: 'Оплата до встречи',
       include: true,
-      reason: 'Договорённостей с клиентом ещё нет, а для внедрения нужны данные сотрудников — сначала NDA.',
+      reason: 'Истории визитов нет — оплата заранее снижает риск неявки.',
+    });
+    suggestions.push({
+      field: 'discount',
+      label: 'Скидка 10% на первую встречу',
+      include: true,
+      reason: 'Клиент пришёл впервые, скидка помогает дойти до встречи. В документ добавится примечание.',
+    });
+  } else if (isRegular) {
+    suggestions.push({
+      field: 'package',
+      label: 'Пакет из 5 встреч вместо разовых',
+      include: true,
+      reason: `У клиента уже ${visitsCount} визитов — пакет выгоднее и снижает количество отмен.`,
+    });
+  } else {
+    suggestions.push({
+      field: 'cancellation',
+      label: 'Правило переноса за 24 часа',
+      include: true,
+      reason: 'Клиент в процессе — правило переноса стоит зафиксировать письменно.',
     });
   }
 
   if (paidTotal > 0 && client.status === 'active') {
     suggestions.push({
-      field: 'sla',
-      label: 'Пункт о SLA 4 часа',
+      field: 'loyalty',
+      label: 'Пункт о приоритетной записи',
       include: true,
-      reason: 'Действующий клиент с оплатами — добавьте уровень сервиса, это частый запрос при продлении.',
+      reason: 'Клиент уже оплачивал услуги — приоритетный слот в расписании уместен как благодарность.',
     });
   }
 
   return suggestions;
 }
 
-export function estimateAmount(template: TemplateId, client: Client, documentsCount: number) {
+export function estimateAmount(template: TemplateId, client: Client, visitsCount: number) {
   const base = getTemplate(template).defaultAmount;
   if (!base) return 0;
   let factor = 1;
-  if (client.status === 'lead') factor = 0.9;
-  if (client.status === 'active') factor = 1.2;
-  if (documentsCount > 2) factor += 0.1;
-  return Math.round((base * factor) / 1000) * 1000;
+  if (visitsCount === 0) factor = 0.9;
+  if (visitsCount >= 6) factor = 1.05;
+  if (client.status === 'paused') factor = 0.95;
+  return Math.round((base * factor) / 100) * 100;
 }
 
 export function assistantNotes(suggestions: FieldSuggestion[]) {
   const lines: string[] = [];
-  if (suggestions.some((s) => s.field === 'discount' && s.include)) {
-    lines.push('Предоставляется скидка 10% на первый проект.');
+  if (suggestions.some((item) => item.field === 'discount' && item.include)) {
+    lines.push('Скидка 10% на первую встречу.');
   }
-  if (suggestions.some((s) => s.field === 'sla' && s.include)) {
-    lines.push('Уровень сервиса (SLA): реакция на обращение — до 4 рабочих часов.');
+  if (suggestions.some((item) => item.field === 'package' && item.include)) {
+    lines.push('Пакет из 5 встреч: цена фиксируется на момент оплаты.');
   }
-  if (suggestions.some((s) => s.field === 'nda' && s.include)) {
-    lines.push('Передача данных сотрудников выполняется после подписания отдельного соглашения о конфиденциальности.');
+  if (suggestions.some((item) => item.field === 'cancellation' && item.include)) {
+    lines.push('Перенос встречи — не позднее чем за 24 часа.');
+  }
+  if (suggestions.some((item) => item.field === 'loyalty' && item.include)) {
+    lines.push('Приоритетная запись в расписании для постоянного клиента.');
   }
   return lines.join(' ');
 }

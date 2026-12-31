@@ -4,12 +4,20 @@ import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
 import { newId, updateDb } from '@/lib/db';
 import { clientInputSchema, firstError, type ClientInput } from '@/lib/inputs';
-import type { InteractionKind } from '@/lib/types';
+import type { ClientStatus, InteractionKind } from '@/lib/types';
 
 export interface MutationResult {
   ok: boolean;
   error?: string;
   id?: string;
+}
+
+function parseTags(value: string) {
+  return value
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter(Boolean)
+    .slice(0, 6);
 }
 
 export async function createClientAction(input: ClientInput): Promise<MutationResult> {
@@ -22,6 +30,7 @@ export async function createClientAction(input: ClientInput): Promise<MutationRe
   await updateDb((db) => {
     db.clients.unshift({
       ...parsed.data,
+      tags: parseTags(parsed.data.tags),
       id,
       ownerId: parsed.data.ownerId || user.id,
       createdAt: now,
@@ -31,7 +40,7 @@ export async function createClientAction(input: ClientInput): Promise<MutationRe
       id: newId('int'),
       clientId: id,
       kind: 'note',
-      summary: `Клиент добавлен в базу сотрудником ${user.name}.`,
+      summary: `Карточка создана: ${user.name}.`,
       author: 'employee',
       employeeId: user.id,
       createdAt: now,
@@ -51,13 +60,33 @@ export async function updateClientAction(clientId: string, input: ClientInput): 
   const updated = await updateDb((db) => {
     const client = db.clients.find((item) => item.id === clientId);
     if (!client) return false;
-    Object.assign(client, parsed.data, { updatedAt: new Date().toISOString() });
+    Object.assign(client, parsed.data, {
+      tags: parseTags(parsed.data.tags),
+      updatedAt: new Date().toISOString(),
+    });
     return true;
   });
 
   if (!updated) return { ok: false, error: 'Клиент не найден' };
   revalidatePath('/clients');
   revalidatePath(`/clients/${clientId}`);
+  revalidatePath('/dashboard');
+  return { ok: true, id: clientId };
+}
+
+export async function setClientStatusAction(clientId: string, status: ClientStatus): Promise<MutationResult> {
+  await requireUser();
+  const updated = await updateDb((db) => {
+    const client = db.clients.find((item) => item.id === clientId);
+    if (!client) return false;
+    client.status = status;
+    client.updatedAt = new Date().toISOString();
+    return true;
+  });
+  if (!updated) return { ok: false, error: 'Клиент не найден' };
+  revalidatePath('/clients');
+  revalidatePath(`/clients/${clientId}`);
+  revalidatePath('/dashboard');
   return { ok: true, id: clientId };
 }
 
@@ -70,15 +99,18 @@ export async function deleteClientAction(clientId: string): Promise<MutationResu
     const index = db.clients.findIndex((item) => item.id === clientId);
     if (index === -1) return false;
     db.clients.splice(index, 1);
-    db.documents = db.documents.filter((document) => document.clientId !== clientId);
+    db.appointments = db.appointments.filter((item) => item.clientId !== clientId);
+    db.documents = db.documents.filter((item) => item.clientId !== clientId);
     db.interactions = db.interactions.filter((item) => item.clientId !== clientId);
     db.transactions = db.transactions.filter((item) => item.clientId !== clientId);
+    db.tasks = db.tasks.filter((item) => item.clientId !== clientId);
     return true;
   });
 
   if (!deleted) return { ok: false, error: 'Клиент не найден' };
   revalidatePath('/clients');
   revalidatePath('/dashboard');
+  revalidatePath('/schedule');
   revalidatePath('/analytics');
   return { ok: true, id: clientId };
 }
@@ -111,6 +143,7 @@ export async function addInteractionAction(
 
   if (!added) return { ok: false, error: 'Клиент не найден' };
   revalidatePath(`/clients/${clientId}`);
+  revalidatePath('/dashboard');
   return { ok: true };
 }
 
@@ -135,6 +168,7 @@ export async function addTransactionAction(
       currency: 'RUB',
       date: new Date().toISOString(),
       documentId: null,
+      appointmentId: null,
     });
     return true;
   });
@@ -142,5 +176,6 @@ export async function addTransactionAction(
   if (!added) return { ok: false, error: 'Клиент не найден' };
   revalidatePath(`/clients/${clientId}`);
   revalidatePath('/dashboard');
+  revalidatePath('/analytics');
   return { ok: true };
 }

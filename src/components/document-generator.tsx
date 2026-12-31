@@ -20,6 +20,7 @@ interface Props {
   clients: Client[];
   company: Company;
   initialClientId?: string;
+  previewNumbers: Record<string, string>;
 }
 
 function isoDate(offsetDays: number) {
@@ -28,7 +29,7 @@ function isoDate(offsetDays: number) {
   return date.toISOString().slice(0, 10);
 }
 
-export function DocumentGenerator({ clients, company, initialClientId }: Props) {
+export function DocumentGenerator({ clients, company, initialClientId, previewNumbers }: Props) {
   const router = useRouter();
   const [template, setTemplate] = useState<TemplateId>('contract');
   const [clientId, setClientId] = useState(initialClientId ?? clients[0]?.id ?? '');
@@ -74,12 +75,12 @@ export function DocumentGenerator({ clients, company, initialClientId }: Props) 
       client,
       company,
       amount: Number(amount) || 0,
-      number: `${meta.prefix}-____-____`,
+      number: previewNumbers[template] ?? meta.prefix,
       date: new Date().toISOString(),
       dueDate: new Date(dueDate).toISOString(),
       notes,
     });
-  }, [client, company, template, amount, dueDate, notes, meta.prefix]);
+  }, [client, company, template, amount, dueDate, notes, meta.prefix, previewNumbers]);
 
   const applyHints = () => {
     const text = assistantNotes(suggestions);
@@ -116,7 +117,7 @@ export function DocumentGenerator({ clients, company, initialClientId }: Props) 
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Шаблон</CardTitle>
-            <CardDescription>Документы формируются с реквизитами вашей компании из профиля.</CardDescription>
+            <CardDescription>Документы формируются с вашими реквизитами из профиля.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2 sm:grid-cols-2">
             {TEMPLATES.map((item) => (
@@ -192,7 +193,7 @@ export function DocumentGenerator({ clients, company, initialClientId }: Props) 
                 rows={3}
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
-                placeholder="Например: отсрочка 14 дней, скидка на первый проект"
+                placeholder="Например: оплата до встречи, скидка на пакет из 5 встреч"
               />
             </div>
 
@@ -220,7 +221,7 @@ export function DocumentGenerator({ clients, company, initialClientId }: Props) 
               <div>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Lightbulb className="h-4 w-4 text-primary" />
-                  AI-подсказки
+                  Подсказки
                 </CardTitle>
                 <CardDescription>Что стоит включить в документ по этому клиенту.</CardDescription>
               </div>

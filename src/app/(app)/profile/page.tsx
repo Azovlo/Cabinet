@@ -8,9 +8,20 @@ export default async function ProfilePage() {
   const db = await readDb();
 
   return (
-    <ProfileSettings
-      user={{ name: user.name, email: user.email, role: user.role as Role }}
-      company={db.company}
-    />
+    <div className="space-y-6">
+      <header className="fade-up">
+        <p className="text-sm text-muted-foreground">настройки</p>
+        <h1 className="mt-1 font-headline text-3xl font-semibold tracking-tight">Профиль и реквизиты</h1>
+        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+          Эти данные попадают в документы клиентам. Пароль и почта — для входа в кабинет.
+        </p>
+      </header>
+      <div className="fade-up" style={{ animationDelay: '60ms' }}>
+        <ProfileSettings
+          user={{ name: user.name, email: user.email, role: user.role as Role }}
+          company={db.company}
+        />
+      </div>
+    </div>
   );
 }

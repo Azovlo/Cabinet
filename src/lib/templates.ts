@@ -12,38 +12,38 @@ export interface TemplateMeta {
 export const TEMPLATES: TemplateMeta[] = [
   {
     id: 'contract',
-    label: 'Договор оказания услуг',
-    description: 'Рамочный договор с приложением: предмет, сроки, стоимость, порядок оплаты.',
+    label: 'Договор с клиентом',
+    description: 'Договор оказания услуг с частным лицом: предмет, стоимость, переносы и отмены.',
     prefix: 'ДГ',
-    defaultAmount: 300000,
+    defaultAmount: 5000,
   },
   {
     id: 'invoice',
     label: 'Счёт на оплату',
-    description: 'Счёт с суммой прописью и банковскими реквизитами вашей компании.',
+    description: 'Счёт с суммой прописью и вашими реквизитами — для оплаты по ссылке или в банке.',
     prefix: 'СЧ',
-    defaultAmount: 150000,
-  },
-  {
-    id: 'proposal',
-    label: 'Коммерческое предложение',
-    description: 'КП под задачи клиента: состав работ, сроки, стоимость.',
-    prefix: 'КП',
-    defaultAmount: 200000,
+    defaultAmount: 5000,
   },
   {
     id: 'act',
-    label: 'Акт выполненных работ',
-    description: 'Закрывающий документ по договору с перечнем оказанных услуг.',
+    label: 'Акт оказанных услуг',
+    description: 'Закрывающий документ: что провели, когда и на какую сумму.',
     prefix: 'АК',
-    defaultAmount: 150000,
+    defaultAmount: 5000,
   },
   {
-    id: 'nda',
-    label: 'Соглашение о конфиденциальности',
-    description: 'NDA перед передачей клиентских данных и доступов.',
-    prefix: 'НДА',
+    id: 'consent',
+    label: 'Согласие на обработку данных',
+    description: 'Согласие по 152-ФЗ: какие данные вы храните, зачем и как их отозвать.',
+    prefix: 'СГ',
     defaultAmount: 0,
+  },
+  {
+    id: 'proposal',
+    label: 'Предложение пакета',
+    description: 'Предложение пакета встреч с ценой за сессию и выгодой по сравнению с разовыми.',
+    prefix: 'КП',
+    defaultAmount: 22000,
   },
 ];
 
@@ -66,31 +66,32 @@ function letterhead(company: Company) {
   return [
     company.legalName,
     company.address,
-    `ИНН ${company.inn} / КПП ${company.kpp}`,
-    `Тел.: ${company.phone} · ${company.email} · ${company.site}`,
+    `ИНН ${company.inn}${company.kpp ? ` / КПП ${company.kpp}` : ''}`,
+    `Тел.: ${company.phone} · ${company.email}${company.site ? ` · ${company.site}` : ''}`,
   ].join('\n');
 }
 
 function bankDetails(company: Company) {
+  if (!company.account) {
+    return `Получатель: ${company.legalName}\nИНН ${company.inn}\nРеквизиты для оплаты: по запросу (${company.phone})`;
+  }
   return [
     `Получатель: ${company.legalName}`,
-    `ИНН ${company.inn} КПП ${company.kpp}`,
-    `Р/с ${company.account} в ${company.bankName}`,
-    `БИК ${company.bik}, к/с ${company.corrAccount}`,
-  ].join('\n');
+    `ИНН ${company.inn}${company.kpp ? ` КПП ${company.kpp}` : ''}`,
+    `Р/с ${company.account}${company.bankName ? ` в ${company.bankName}` : ''}`,
+    company.bik ? `БИК ${company.bik}${company.corrAccount ? `, к/с ${company.corrAccount}` : ''}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 function signature(company: Company) {
-  return `${company.signerTitle}\n${company.legalName} ____________________ / ${company.signer} /`;
+  return `${company.signerTitle || 'Исполнитель'}\n${company.legalName} ____________________ / ${company.signer} /`;
 }
 
-function clientRequisites(client: Client) {
-  return [
-    client.name,
-    client.inn ? `ИНН ${client.inn}` : 'ИНН: уточняется',
-    client.address || 'Адрес: уточняется',
-    `Контактное лицо: ${client.contact}, ${client.email}, ${client.phone}`,
-  ].join('\n');
+function clientLine(client: Client) {
+  const parts = [client.name, client.phone, client.email].filter(Boolean);
+  return parts.join(', ');
 }
 
 export function renderTemplate(input: RenderInput): string {
@@ -98,10 +99,8 @@ export function renderTemplate(input: RenderInput): string {
   const amountText = formatMoney(amount, 'RUB');
   const due = formatDate(dueDate);
   const issued = formatDate(date);
-  const scope = client.bio || `Оказание услуг по запросу ${client.contact}.`;
+  const scope = client.note || `Работа с клиентом ${client.name} в рамках согласованного запроса.`;
   const extra = notes?.trim() ? `\nДополнительные условия: ${notes.trim()}\n` : '';
-
-  const common = `\n\n---\n${letterhead(company)}`;
 
   if (template === 'invoice') {
     return [
@@ -109,56 +108,50 @@ export function renderTemplate(input: RenderInput): string {
       '',
       `СЧЁТ НА ОПЛАТУ № ${number} от ${issued}`,
       '',
-      `Поставщик: ${company.legalName}`,
-      `Покупатель: ${client.name}`,
-      client.inn ? `ИНН покупателя: ${client.inn}` : 'ИНН покупателя: уточняется',
+      `Исполнитель: ${company.legalName}, ИНН ${company.inn}`,
+      `Плательщик: ${clientLine(client)}`,
       '',
-      'Назначение платежа: услуги по внедрению и сопровождению CRM-системы.',
+      `Назначение платежа: ${scope}`,
       '',
       `Сумма к оплате: ${amountText}`,
       `Сумма прописью: ${rublesInWords(amount)}`,
       `Оплатить до: ${due}`,
       '',
-      'Банковские реквизиты:',
+      'Реквизиты для оплаты:',
       bankDetails(company),
       extra,
       '',
       signature(company),
       '',
-      'Счёт действителен в течение 10 банковских дней. Услуги оказываются на условиях договора.',
-      'Электронная подпись оформляется через сервис ЭДО, подпись от руки на этом документе не воспроизводится.',
+      'Счёт действителен 5 календарных дней. Оплата подтверждает согласие с условиями оказания услуг.',
     ].join('\n');
   }
 
   if (template === 'proposal') {
+    const perSession = Math.round(amount / 5);
     return [
       letterhead(company),
       '',
-      `КОММЕРЧЕСКОЕ ПРЕДЛОЖЕНИЕ № ${number} от ${issued}`,
-      `Для: ${client.name} (${client.contact})`,
+      `ПРЕДЛОЖЕНИЕ ПАКЕТА ВСТРЕЧ № ${number} от ${issued}`,
+      `Для: ${client.name}`,
       '',
-      '1. Задача клиента',
+      '1. Запрос',
       scope,
       '',
-      '2. Состав работ',
-      '- аудит текущих процессов работы с клиентами;',
-      '- настройка справочников, ролей и прав доступа;',
-      '- перенос базы клиентов и документов;',
-      '- обучение сотрудников (2 сессии по 2 часа);',
-      '- сопровождение в течение 30 дней после запуска.',
+      '2. Что входит',
+      '- 5 встреч по 60 минут;',
+      '- материалы и заметки после каждой встречи;',
+      '- поддержка в мессенджере между встречами.',
       '',
-      '3. Сроки',
-      `Старт — в течение 5 рабочих дней после оплаты. Срок сдачи — до ${due}.`,
-      '',
-      '4. Стоимость',
-      `${amountText}, НДС не облагается (УСН).`,
-      `Сумма прописью: ${rublesInWords(amount)}`,
-      'Порядок оплаты: 50% предоплата, 50% после подписания акта.',
+      '3. Стоимость',
+      `Пакет: ${amountText} (${rublesInWords(amount)}).`,
+      `Цена одной встречи в пакете: ${formatMoney(perSession, 'RUB')} вместо ${formatMoney(Math.round(perSession * 1.2), 'RUB')} разово.`,
+      `Предложение действует до ${due}.`,
+      'Оплата частями: 50% при старте, 50% после третьей встречи.',
       extra,
       '',
-      '5. Контакты',
-      `${company.signerTitle} ${company.signer}, тел. ${company.phone}, ${company.email}`,
-      common,
+      '4. Контакты',
+      `${company.signerTitle || 'Специалист'} ${company.signer}, тел. ${company.phone}, ${company.email}`,
     ].join('\n');
   }
 
@@ -166,101 +159,87 @@ export function renderTemplate(input: RenderInput): string {
     return [
       letterhead(company),
       '',
-      `АКТ ВЫПОЛНЕННЫХ РАБОТ № ${number} от ${issued}`,
+      `АКТ ОКАЗАННЫХ УСЛУГ № ${number} от ${issued}`,
       '',
       `Исполнитель: ${company.legalName}`,
-      `Заказчик: ${client.name}`,
+      `Заказчик: ${clientLine(client)}`,
       '',
       '1. Перечень оказанных услуг',
-      '- настройка CRM под процессы заказчика;',
-      '- перенос данных клиентов и документов;',
-      '- обучение сотрудников;',
-      '- сопровождение в первый месяц эксплуатации.',
+      '- консультационная встреча согласно договору;',
+      '- подготовка материалов по итогам встречи.',
       '',
-      '2. Результат',
+      '2. Содержание работы',
       scope,
       '',
       `3. Стоимость оказанных услуг: ${amountText}`,
       `Сумма прописью: ${rublesInWords(amount)}`,
       extra,
       '',
-      'Услуги оказаны в полном объёме, замечаний нет.',
+      'Услуги оказаны в полном объёме, претензий нет.',
       '',
       'Исполнитель: ____________________ / ' + company.signer + ' /',
-      'Заказчик: ____________________ / ' + client.contact + ' /',
-      common,
+      'Заказчик: ____________________ / ' + client.name + ' /',
     ].join('\n');
   }
 
-  if (template === 'nda') {
+  if (template === 'consent') {
     return [
-      letterhead(company),
+      `СОГЛАСИЕ НА ОБРАБОТКУ ПЕРСОНАЛЬНЫХ ДАННЫХ № ${number}`,
       '',
-      `СОГЛАШЕНИЕ О КОНФИДЕНЦИАЛЬНОСТИ № ${number} от ${issued}`,
+      `Я, ${client.name}, ${client.birthDate ? `дата рождения ${formatDate(client.birthDate)}, ` : ''}телефон ${client.phone}${client.email ? `, email ${client.email}` : ''},`,
+      `даю согласие ${company.legalName} (ИНН ${company.inn}, ${company.address}) на обработку моих персональных данных.`,
       '',
-      `Сторона 1: ${company.legalName}, в лице ${company.signerTitle} ${company.signer}`,
-      `Сторона 2: ${client.name}, в лице ${client.contact}`,
+      '1. Перечень данных',
+      'Фамилия и имя, телефон, email, дата рождения, содержание обращений и встреч, записи специалиста по итогам консультаций.',
       '',
-      '1. Предмет',
-      'Стороны обмениваются информацией, необходимой для оценки и выполнения проекта по внедрению и сопровождению CRM-системы.',
+      '2. Цели обработки',
+      'Оказание услуг, ведение расписания и напоминаний, подготовка документов (договор, счёт, акт), обратная связь по запросу клиента.',
       '',
-      '2. Конфиденциальная информация',
-      'Данные о клиентах, коммерческих условиях, внутренних процессах, учётных записях сотрудников и технических доступах.',
+      '3. Действия с данными',
+      'Сбор, запись, хранение, уточнение, использование и удаление. Данные не передаются третьим лицам, кроме случаев, предусмотренных законом.',
       '',
-      '3. Обязательства сторон',
-      '- не раскрывать информацию третьим лицам без письменного согласия;',
-      '- использовать информацию только для целей проекта;',
-      '- ограничить доступ сотрудников, которым он необходим для работы.',
+      '4. Срок действия и отзыв',
+      `Согласие действует с ${issued} до его отзыва. Отзыв — письмом на ${company.email} или через специалиста, после чего данные удаляются в течение 30 дней.`,
       '',
-      '4. Срок действия',
-      `Соглашение действует с ${issued} и сохраняет силу 3 года после прекращения работ.`,
       extra,
-      'Исключение: сведения, доступные публично, и данные, раскрытые по законному требованию госорганов.',
+      `Дата: ${issued}`,
+      `${client.name} ____________________ / ${client.name} /`,
       '',
-      signature(company),
-      '',
-      clientRequisites(client),
-      common,
+      letterhead(company),
     ].join('\n');
   }
 
   return [
     letterhead(company),
     '',
-    `ДОГОВОР ВОЗМЕЗДНОГО ОКАЗАНИЯ УСЛУГ № ${number} от ${issued}`,
+    `ДОГОВОР ОКАЗАНИЯ УСЛУГ № ${number} от ${issued}`,
     '',
-    `Исполнитель: ${company.legalName}`,
-    company.address,
-    `ИНН ${company.inn}, КПП ${company.kpp}`,
-    '',
-    `Заказчик: ${client.name}`,
-    client.address || 'Адрес: уточняется',
-    client.inn ? `ИНН ${client.inn}` : 'ИНН: уточняется',
+    `Исполнитель: ${company.legalName}, ИНН ${company.inn}, ${company.address}`,
+    `Заказчик: ${clientLine(client)}`,
     '',
     '1. Предмет договора',
-    'Исполнитель оказывает услуги по внедрению и сопровождению CRM-системы, а Заказчик принимает и оплачивает их.',
+    'Исполнитель оказывает консультационные услуги, Заказчик принимает их и оплачивает.',
     '',
-    '2. Состав услуг',
+    '2. Содержание услуг',
     scope,
     '',
     '3. Сроки',
-    `Услуги оказываются с ${issued} по ${due}. Этапы согласуются в приложениях к договору.`,
+    `Услуги оказываются с ${issued} по ${due}. Дата каждой встречи согласуется отдельно.`,
     '',
-    '4. Стоимость и порядок оплаты',
-    `Стоимость услуг составляет ${amountText} (${rublesInWords(amount)}).`,
-    'Оплата производится по счёту Исполнителя в течение 5 рабочих дней с даты его выставления.',
+    '4. Стоимость и оплата',
+    `Стоимость услуг — ${amountText} (${rublesInWords(amount)}).`,
+    'Оплата производится до начала встречи: переводом по реквизитам или по счёту.',
     '',
-    '5. Ответственность сторон',
-    'За просрочку оплаты Заказчик уплачивает пеню 0,1% от просроченной суммы за каждый день просрочки.',
+    '5. Перенос и отмена',
+    'Встреча переносится без потери оплаты не позднее чем за 24 часа. При отмене позже или неявке услуга считается оказанной.',
     '',
-    '6. Срок действия',
-    'Договор вступает в силу с даты подписания и действует до полного исполнения обязательств сторонами.',
+    '6. Персональные данные',
+    'Стороны обрабатывают данные друг друга только для исполнения договора, на основании отдельного согласия Заказчика.',
     extra,
-    `7. Реквизиты сторон\n\n${bankDetails(company)}\n\n${clientRequisites(client)}`,
+    `7. Реквизиты сторон\n\n${bankDetails(company)}\n\nЗаказчик: ${clientLine(client)}`,
     '',
     signature(company),
     '',
-    'Заказчик ____________________ / ' + client.contact + ' /',
-    common,
+    'Заказчик ____________________ / ' + client.name + ' /',
   ].join('\n');
 }

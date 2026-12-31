@@ -152,9 +152,9 @@ export function ProfileSettings({ user, company }: Props) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="font-headline">Реквизиты компании</CardTitle>
+          <CardTitle className="font-headline">Мои реквизиты</CardTitle>
           <CardDescription>
-            Подставляются в счета, договоры и КП. {isAdmin ? '' : 'Изменять может только администратор.'}
+            Подставляются в счета, договоры и акты. {isAdmin ? 'Банковские поля можно оставить пустыми — тогда в документе будет «реквизиты по запросу».' : 'Изменять может только администратор.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
@@ -164,7 +164,7 @@ export function ProfileSettings({ user, company }: Props) {
               <Input id="company-name" value={form.name} onChange={setField('name')} disabled={!isAdmin} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="legalName">Юридическое название</Label>
+              <Label htmlFor="legalName">Как подписываться в документах</Label>
               <Input id="legalName" value={form.legalName} onChange={setField('legalName')} disabled={!isAdmin} />
             </div>
             <div className="grid gap-2">
@@ -172,7 +172,7 @@ export function ProfileSettings({ user, company }: Props) {
               <Input id="inn" value={form.inn} onChange={setField('inn')} disabled={!isAdmin} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="kpp">КПП</Label>
+              <Label htmlFor="kpp">КПП (если есть)</Label>
               <Input id="kpp" value={form.kpp} onChange={setField('kpp')} disabled={!isAdmin} />
             </div>
             <div className="grid gap-2 sm:col-span-2">
@@ -180,19 +180,19 @@ export function ProfileSettings({ user, company }: Props) {
               <Input id="address" value={form.address} onChange={setField('address')} disabled={!isAdmin} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="bankName">Банк</Label>
+              <Label htmlFor="bankName">Банк (необязательно)</Label>
               <Input id="bankName" value={form.bankName} onChange={setField('bankName')} disabled={!isAdmin} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="bik">БИК</Label>
+              <Label htmlFor="bik">БИК (необязательно)</Label>
               <Input id="bik" value={form.bik} onChange={setField('bik')} disabled={!isAdmin} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="account">Расчётный счёт</Label>
+              <Label htmlFor="account">Расчётный счёт (необязательно)</Label>
               <Input id="account" value={form.account} onChange={setField('account')} disabled={!isAdmin} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="corrAccount">Корр. счёт</Label>
+              <Label htmlFor="corrAccount">Корр. счёт (необязательно)</Label>
               <Input id="corrAccount" value={form.corrAccount} onChange={setField('corrAccount')} disabled={!isAdmin} />
             </div>
             <div className="grid gap-2">

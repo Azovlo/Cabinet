@@ -3,62 +3,34 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  BarChart2,
-  Briefcase,
+  BarChart3,
+  CalendarDays,
   FileText,
-  Home,
-  LifeBuoy,
+  LayoutDashboard,
   LogOut,
   Menu,
-  Settings,
+  Settings2,
+  Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { Logo } from '@/components/logo';
 import { logoutAction } from '@/lib/actions/auth';
+import { avatarGradient, initials } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
-const navItems: { href: string; icon: LucideIcon; label: string }[] = [
-  { href: '/dashboard', icon: Home, label: 'Главная' },
-  { href: '/clients', icon: Briefcase, label: 'Мой офис' },
-  { href: '/documents', icon: FileText, label: 'Документы' },
-  { href: '/analytics', icon: BarChart2, label: 'Аналитика' },
+const navItems: { href: string; icon: LucideIcon; label: string; hint: string }[] = [
+  { href: '/dashboard', icon: LayoutDashboard, label: 'Сегодня', hint: 'Расписание и фокус дня' },
+  { href: '/schedule', icon: CalendarDays, label: 'Записи', hint: 'Календарь встреч' },
+  { href: '/clients', icon: Users, label: 'Клиенты', hint: 'Карточки и история' },
+  { href: '/documents', icon: FileText, label: 'Документы', hint: 'Договоры и счета' },
+  { href: '/analytics', icon: BarChart3, label: 'Аналитика', hint: 'Доход и удержание' },
 ];
 
-const ROLE_LABELS: Record<string, string> = { admin: 'Администратор', manager: 'Менеджер' };
-
-function initials(name: string) {
-  return name
-    .split(' ')
-    .map((part) => part.charAt(0))
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-}
-
-function NavLink({ href, icon: Icon, label, pathname }: { href: string; icon: LucideIcon; label: string; pathname: string }) {
-  const isActive = href === '/dashboard' ? pathname === href : pathname.startsWith(href);
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Link
-          href={href}
-          className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors md:h-8 md:w-8 ${
-            isActive ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <Icon className="h-5 w-5" />
-          <span className="sr-only">{label}</span>
-        </Link>
-      </TooltipTrigger>
-      <TooltipContent side="right">{label}</TooltipContent>
-    </Tooltip>
-  );
-}
+const ROLE_LABELS: Record<string, string> = { admin: 'Владелец', manager: 'Помощник' };
 
 export interface ShellUser {
   name: string;
@@ -66,118 +38,171 @@ export interface ShellUser {
   role: string;
 }
 
+function isActivePath(pathname: string, href: string) {
+  return href === '/dashboard' ? pathname === href : pathname.startsWith(href);
+}
+
+function NavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+  return (
+    <nav className="flex flex-col gap-1.5">
+      {navItems.map((item) => {
+        const active = isActivePath(pathname, item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onNavigate}
+            className={cn(
+              'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-300',
+              active
+                ? 'bg-white/[0.07] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                : 'text-muted-foreground hover:bg-white/[0.04] hover:text-foreground'
+            )}
+          >
+            <span
+              className={cn(
+                'absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-gradient-to-b from-violet-400 to-cyan-300 transition-all duration-300',
+                active ? 'opacity-100' : 'opacity-0'
+              )}
+            />
+            <span
+              className={cn(
+                'grid h-8 w-8 place-items-center rounded-lg transition-all duration-300',
+                active
+                  ? 'bg-gradient-to-br from-violet-500/30 to-cyan-400/20 text-violet-200'
+                  : 'bg-white/[0.03] text-muted-foreground group-hover:text-foreground'
+              )}
+            >
+              <item.icon className="h-4 w-4" />
+            </span>
+            <span className="flex flex-col leading-tight">
+              <span className="font-medium">{item.label}</span>
+              <span className="text-[11px] text-muted-foreground/70">{item.hint}</span>
+            </span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function AppShell({ user, children }: { user: ShellUser; children: React.ReactNode }) {
   const pathname = usePathname();
 
   return (
-    <TooltipProvider>
-      <div className="flex min-h-screen w-full flex-col bg-background">
-        <aside className="fixed inset-y-0 left-0 z-10 hidden w-14 flex-col border-r bg-card sm:flex">
-          <nav className="flex flex-col items-center gap-4 px-2 sm:py-5">
-            <Link
-              href="/dashboard"
-              className="group flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:h-8 md:w-8 md:text-base"
-            >
-              <Logo className="h-5 w-5 text-primary-foreground transition-all group-hover:scale-110" />
-              <span className="sr-only">ClientDesk AI</span>
-            </Link>
-            {navItems.map((item) => (
-              <NavLink key={item.href} {...item} pathname={pathname} />
-            ))}
-          </nav>
-          <nav className="mt-auto flex flex-col items-center gap-4 px-2 sm:py-5">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Link
-                  href="/profile"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground md:h-8 md:w-8"
+    <div className="relative min-h-screen">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-white/[0.06] bg-[hsl(260_34%_6%_/_0.85)] px-4 py-6 backdrop-blur-xl lg:flex">
+        <Link href="/dashboard" className="group flex items-center gap-3 px-2 pb-8">
+          <span className="relative grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 text-white shadow-lg shadow-violet-500/30 transition-transform duration-500 group-hover:rotate-6">
+            <Logo className="h-5 w-5" />
+          </span>
+          <span className="flex flex-col">
+            <span className="font-headline text-lg font-semibold tracking-tight">persona</span>
+            <span className="text-[11px] uppercase tracking-[0.2em] text-muted-foreground">частная практика</span>
+          </span>
+        </Link>
+
+        <NavList pathname={pathname} />
+
+        <div className="mt-auto space-y-3">
+          <Link
+            href="/schedule?new=1"
+            className="group relative flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-400 px-4 py-2.5 text-sm font-medium text-white shadow-lg shadow-violet-500/25 transition-all hover:shadow-violet-500/40"
+          >
+            <CalendarDays className="h-4 w-4" />
+            Новая запись
+            <span className="absolute inset-0 -translate-x-full bg-white/20 transition-transform duration-700 group-hover:translate-x-0" />
+          </Link>
+
+          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3">
+            <div className="flex items-center gap-3">
+              <Avatar className="h-9 w-9">
+                <AvatarFallback
+                  className="text-xs font-semibold text-white"
+                  style={{ backgroundImage: avatarGradient(user.email) }}
                 >
-                  <LifeBuoy className="h-5 w-5" />
-                  <span className="sr-only">Реквизиты и профиль</span>
-                </Link>
-              </TooltipTrigger>
-              <TooltipContent side="right">Реквизиты и профиль</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <form action={logoutAction}>
-                  <button
-                    type="submit"
-                    className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground md:h-8 md:w-8"
-                  >
-                    <LogOut className="h-5 w-5" />
-                    <span className="sr-only">Выйти</span>
-                  </button>
-                </form>
-              </TooltipTrigger>
-              <TooltipContent side="right">Выйти</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Link href="/profile">
-                  <Avatar className="h-9 w-9 border md:h-8 md:w-8">
-                    <AvatarImage src="https://placehold.co/100x100.png" />
-                    <AvatarFallback>{initials(user.name)}</AvatarFallback>
-                  </Avatar>
-                  <span className="sr-only">Профиль</span>
-                </Link>
-              </TooltipTrigger>
-              <TooltipContent side="right">{user.name}</TooltipContent>
-            </Tooltip>
-          </nav>
-        </aside>
-
-        <div className="flex flex-col sm:gap-4 sm:py-4 sm:pl-14">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
-            <Sheet>
-              <SheetTrigger asChild>
-                <Button size="icon" variant="outline" className="sm:hidden">
-                  <Menu className="h-5 w-5" />
-                  <span className="sr-only">Меню</span>
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="sm:max-w-xs">
-                <SheetTitle className="sr-only">Навигация</SheetTitle>
-                <nav className="grid gap-5 text-base font-medium">
-                  {navItems.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"
-                    >
-                      <item.icon className="h-5 w-5" />
-                      {item.label}
-                    </Link>
-                  ))}
-                  <Link href="/profile" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground">
-                    <Settings className="h-5 w-5" />
-                    Профиль и реквизиты
-                  </Link>
-                  <form action={logoutAction}>
-                    <button type="submit" className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground">
-                      <LogOut className="h-5 w-5" />
-                      Выйти
-                    </button>
-                  </form>
-                </nav>
-              </SheetContent>
-            </Sheet>
-
-            <div className="ml-auto flex items-center gap-3">
-              <div className="hidden text-right sm:block">
-                <div className="text-sm font-medium leading-tight">{user.name}</div>
-                <div className="text-xs text-muted-foreground">{user.email}</div>
-              </div>
-              <Badge variant="secondary">{ROLE_LABELS[user.role] ?? user.role}</Badge>
-              <Avatar className="h-9 w-9 border">
-                <AvatarImage src="https://placehold.co/100x100.png" />
-                <AvatarFallback>{initials(user.name)}</AvatarFallback>
+                  {initials(user.name)}
+                </AvatarFallback>
               </Avatar>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{user.name}</p>
+                <p className="truncate text-[11px] text-muted-foreground">{ROLE_LABELS[user.role] ?? user.role}</p>
+              </div>
             </div>
-          </header>
-          <main className="grid flex-1 items-start gap-4 p-4 sm:px-6 sm:py-0 md:gap-8">{children}</main>
+            <div className="mt-3 flex items-center gap-1">
+              <Link
+                href="/profile"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-foreground"
+              >
+                <Settings2 className="h-3.5 w-3.5" /> Реквизиты
+              </Link>
+              <form action={logoutAction} className="flex-1">
+                <button
+                  type="submit"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-white/[0.05] hover:text-rose-300"
+                >
+                  <LogOut className="h-3.5 w-3.5" /> Выйти
+                </button>
+              </form>
+            </div>
+          </div>
         </div>
+      </aside>
+
+      <div className="flex min-h-screen flex-col lg:pl-64">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-white/[0.06] bg-[hsl(258_42%_5%_/_0.7)] px-4 backdrop-blur-xl lg:hidden">
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button size="icon" variant="outline" className="rounded-xl border-white/10 bg-white/[0.04]">
+                <Menu className="h-5 w-5" />
+                <span className="sr-only">Меню</span>
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="w-72 border-white/10 bg-[hsl(260_34%_6%)] p-5">
+              <SheetTitle className="sr-only">Навигация</SheetTitle>
+              <Link href="/dashboard" className="mb-8 flex items-center gap-3">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 text-white">
+                  <Logo className="h-4 w-4" />
+                </span>
+                <span className="font-headline text-base font-semibold">persona</span>
+              </Link>
+              <SheetCloseNav pathname={pathname} />
+            </SheetContent>
+          </Sheet>
+          <span className="font-headline text-base font-semibold">persona</span>
+          <Avatar className="ml-auto h-9 w-9">
+            <AvatarFallback
+              className="text-xs font-semibold text-white"
+              style={{ backgroundImage: avatarGradient(user.email) }}
+            >
+              {initials(user.name)}
+            </AvatarFallback>
+          </Avatar>
+        </header>
+
+        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</main>
       </div>
-    </TooltipProvider>
+    </div>
+  );
+}
+
+function SheetCloseNav({ pathname }: { pathname: string }) {
+  return (
+    <div className="space-y-6">
+      <NavList pathname={pathname} />
+      <div className="space-y-2 border-t border-white/5 pt-4">
+        <Link href="/schedule?new=1" className="flex items-center gap-3 rounded-xl bg-white/[0.05] px-3 py-2.5 text-sm">
+          <CalendarDays className="h-4 w-4" /> Новая запись
+        </Link>
+        <Link href="/profile" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground">
+          <Settings2 className="h-4 w-4" /> Реквизиты и профиль
+        </Link>
+        <form action={logoutAction}>
+          <button type="submit" className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground">
+            <LogOut className="h-4 w-4" /> Выйти
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }

@@ -10,27 +10,63 @@ export interface Employee {
   createdAt: string;
 }
 
-export type ClientStatus = 'active' | 'lead' | 'inactive';
+export type ClientStatus = 'active' | 'lead' | 'paused';
+
+export type ClientSource = 'recommendation' | 'instagram' | 'site' | 'avito' | 'repeat' | 'other';
 
 export interface Client {
   id: string;
   name: string;
-  contact: string;
-  email: string;
   phone: string;
-  website: string;
-  inn: string;
-  address: string;
+  email: string;
+  telegram: string;
+  birthDate: string;
+  source: ClientSource;
+  tags: string[];
   status: ClientStatus;
-  bio: string;
+  note: string;
   ownerId: string;
   createdAt: string;
   updatedAt: string;
 }
 
+export interface Service {
+  id: string;
+  name: string;
+  durationMin: number;
+  price: number;
+  accent: string;
+}
+
+export type AppointmentStatus = 'planned' | 'done' | 'no_show' | 'cancelled';
+
+export interface Appointment {
+  id: string;
+  clientId: string;
+  serviceId: string;
+  serviceName: string;
+  startsAt: string;
+  durationMin: number;
+  price: number;
+  status: AppointmentStatus;
+  note: string;
+  createdById: string;
+  createdAt: string;
+}
+
+export interface Task {
+  id: string;
+  clientId: string | null;
+  title: string;
+  dueAt: string;
+  done: boolean;
+  assigneeId: string;
+  createdAt: string;
+}
+
 export type DocStatus = 'draft' | 'sent' | 'signed' | 'paid';
 
-export type TemplateId = 'contract' | 'invoice' | 'proposal' | 'act' | 'nda';
+export type TemplateId = 'contract' | 'invoice' | 'act' | 'consent' | 'proposal';
 
 export interface DocumentRecord {
   id: string;
@@ -68,6 +104,7 @@ export interface Transaction {
   currency: string;
   date: string;
   documentId: string | null;
+  appointmentId: string | null;
 }
 
 export interface Company {
@@ -88,8 +125,12 @@ export interface Company {
 }
 
 export interface DB {
+  version: number;
   employees: Employee[];
   clients: Client[];
+  services: Service[];
+  appointments: Appointment[];
+  tasks: Task[];
   documents: DocumentRecord[];
   interactions: Interaction[];
   transactions: Transaction[];

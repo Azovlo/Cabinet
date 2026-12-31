@@ -2,16 +2,16 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { Cake, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { useToast } from '@/hooks/use-toast';
 import { createClientAction, updateClientAction } from '@/lib/actions/clients';
-import { CLIENT_STATUS_LABELS } from '@/lib/format';
-import type { Client, ClientStatus } from '@/lib/types';
+import { CLIENT_SOURCE_LABELS, CLIENT_STATUS_LABELS } from '@/lib/format';
+import type { Client, ClientSource, ClientStatus } from '@/lib/types';
 
 interface Props {
   initial?: Client;
@@ -19,18 +19,18 @@ interface Props {
 
 export function ClientForm({ initial }: Props) {
   const router = useRouter();
+  const { toast } = useToast();
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: initial?.name ?? '',
-    contact: initial?.contact ?? '',
-    email: initial?.email ?? '',
     phone: initial?.phone ?? '',
-    website: initial?.website ?? '',
-    inn: initial?.inn ?? '',
-    address: initial?.address ?? '',
+    email: initial?.email ?? '',
+    telegram: initial?.telegram ?? '',
+    birthDate: initial?.birthDate ?? '',
+    source: (initial?.source ?? 'recommendation') as ClientSource,
+    tags: initial?.tags.join(', ') ?? '',
     status: (initial?.status ?? 'lead') as ClientStatus,
-    bio: initial?.bio ?? '',
+    note: initial?.note ?? '',
   });
 
   const set = (field: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -38,113 +38,132 @@ export function ClientForm({ initial }: Props) {
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    setError(null);
     startTransition(async () => {
-      const result = initial
-        ? await updateClientAction(initial.id, form)
-        : await createClientAction(form);
+      const result = initial ? await updateClientAction(initial.id, form) : await createClientAction(form);
       if (!result.ok) {
-        setError(result.error ?? 'Не удалось сохранить клиента');
+        toast({ title: 'Не сохранилось', description: result.error, variant: 'destructive' });
         return;
       }
+      toast({ title: initial ? 'Карточка обновлена' : 'Клиент добавлен' });
       router.push(`/clients/${result.id}`);
       router.refresh();
     });
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{initial ? 'Данные клиента' : 'Информация о клиенте'}</CardTitle>
-        <CardDescription>
-          {initial
-            ? 'Изменения сразу попадут в карточку клиента и в новые документы.'
-            : 'Заполните карточку — данные используются при генерации документов.'}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={submit} className="grid gap-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor="client-name">Название клиента</Label>
-              <Input id="client-name" value={form.name} onChange={set('name')} placeholder="ООО «Пример»" required />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="contact-person">Контактное лицо</Label>
-              <Input id="contact-person" value={form.contact} onChange={set('contact')} placeholder="Иван Иванов" required />
-            </div>
-          </div>
+    <form onSubmit={submit} className="grid gap-8 lg:grid-cols-[1.6fr_1fr]">
+      <div className="space-y-6">
+        <section className="glass rounded-2xl p-6">
+          <h2 className="font-headline text-lg font-semibold">Кто этот человек</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Имя и контакты — то, что вы видите в списке и в напоминаниях.</p>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" value={form.email} onChange={set('email')} placeholder="client@example.ru" required />
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-2 sm:col-span-2">
+              <Label htmlFor="name">Имя и фамилия</Label>
+              <Input id="name" value={form.name} onChange={set('name')} placeholder="Анна Ковалёва" required />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="phone">Телефон</Label>
-              <Input id="phone" type="tel" value={form.phone} onChange={set('phone')} placeholder="+7 (495) 000-00-00" required />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor="inn">ИНН</Label>
-              <Input id="inn" value={form.inn} onChange={set('inn')} placeholder="10 или 12 цифр" />
+              <Input id="phone" type="tel" value={form.phone} onChange={set('phone')} placeholder="+7 (916) 000-00-00" required />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="website">Сайт</Label>
-              <Input id="website" value={form.website} onChange={set('website')} placeholder="example.ru" />
+              <Label htmlFor="telegram">Telegram</Label>
+              <Input id="telegram" value={form.telegram} onChange={set('telegram')} placeholder="@nickname" />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" type="email" value={form.email} onChange={set('email')} placeholder="client@mail.ru" />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="birthDate" className="flex items-center gap-1.5">
+                <Cake className="h-3.5 w-3.5" /> День рождения
+              </Label>
+              <Input id="birthDate" type="date" value={form.birthDate} onChange={set('birthDate')} />
             </div>
           </div>
+        </section>
 
-          <div className="grid gap-2">
-            <Label htmlFor="address">Юридический адрес</Label>
-            <Input id="address" value={form.address} onChange={set('address')} placeholder="Индекс, город, улица, дом" />
+        <section className="glass rounded-2xl p-6">
+          <h2 className="font-headline text-lg font-semibold">Контекст</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Зачем пришёл, на чём сфокусированы встречи.</p>
+
+          <div className="mt-5 grid gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="note">Запрос и заметки</Label>
+              <Textarea
+                id="note"
+                rows={5}
+                value={form.note}
+                onChange={set('note')}
+                placeholder="С чем работает, что важно помнить, о чём договорились"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="tags">Теги</Label>
+              <Input id="tags" value={form.tags} onChange={set('tags')} placeholder="постоянная, онлайн, пакет" />
+              <p className="text-xs text-muted-foreground">Через запятую. По тегам можно фильтровать список.</p>
+            </div>
           </div>
+        </section>
+      </div>
 
-          <div className="grid gap-2">
-            <Label htmlFor="status">Статус</Label>
-            <Select value={form.status} onValueChange={(value) => setForm((prev) => ({ ...prev, status: value as ClientStatus }))}>
-              <SelectTrigger id="status" className="w-full sm:w-64">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(CLIENT_STATUS_LABELS) as ClientStatus[]).map((status) => (
-                  <SelectItem key={status} value={status}>
-                    {CLIENT_STATUS_LABELS[status]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+      <aside className="space-y-6">
+        <section className="glass rounded-2xl p-6">
+          <h2 className="font-headline text-lg font-semibold">Статус</h2>
+          <div className="mt-4 grid gap-4">
+            <div className="grid gap-2">
+              <Label>Где сейчас</Label>
+              <Select value={form.status} onValueChange={(value) => setForm((prev) => ({ ...prev, status: value as ClientStatus }))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(CLIENT_STATUS_LABELS) as ClientStatus[]).map((status) => (
+                    <SelectItem key={status} value={status}>
+                      {CLIENT_STATUS_LABELS[status]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-2">
+              <Label>Откуда пришёл</Label>
+              <Select value={form.source} onValueChange={(value) => setForm((prev) => ({ ...prev, source: value as ClientSource }))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(CLIENT_SOURCE_LABELS) as ClientSource[]).map((source) => (
+                    <SelectItem key={source} value={source}>
+                      {CLIENT_SOURCE_LABELS[source]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
+        </section>
 
-          <div className="grid gap-2">
-            <Label htmlFor="bio">Описание клиента и задачи</Label>
-            <Textarea
-              id="bio"
-              value={form.bio}
-              onChange={set('bio')}
-              rows={5}
-              placeholder="Чем занимается клиент, что нужно сделать, объём работ…"
-            />
+        <section className="gradient-border rounded-2xl bg-white/[0.03] p-6">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Sparkles className="h-4 w-4 text-primary" />
+            Подсказка
           </div>
+          <p className="mt-2 text-sm leading-relaxed">
+            День рождения попадёт в виджет «Скоро праздник» — сможете поздравить вовремя и напомнить о себе без
+            навязчивости.
+          </p>
+        </section>
 
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => router.back()} disabled={pending}>
-              Отмена
-            </Button>
-            <Button type="submit" disabled={pending}>
-              {pending ? 'Сохраняем…' : initial ? 'Сохранить изменения' : 'Сохранить клиента'}
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+        <div className="flex gap-2">
+          <Button type="button" variant="ghost" className="flex-1" onClick={() => router.back()} disabled={pending}>
+            Отмена
+          </Button>
+          <Button type="submit" className="flex-1" disabled={pending}>
+            {pending ? 'Сохраняем…' : initial ? 'Сохранить' : 'Добавить клиента'}
+          </Button>
+        </div>
+      </aside>
+    </form>
   );
 }
