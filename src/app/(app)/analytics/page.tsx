@@ -1,133 +1,104 @@
-'use client';
-
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Activity, Clock, FileEdit, FileUp, UserMinus, UserPlus } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  ChartLegend,
-  ChartLegendContent,
-} from '@/components/ui/chart';
-import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer } from 'recharts';
-import { Activity, Clock, UserPlus, UserMinus, FileUp, FileEdit } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { TeamChart } from '@/components/team-chart';
+import { requireUser } from '@/lib/auth';
+import { readDb } from '@/lib/db';
+import { formatDateTime, formatMoney } from '@/lib/format';
 
 
-const employees = [
-  {
-    name: 'Alexey Smirnov',
-    avatar: 'https://placehold.co/100x100.png',
-    email: 'alexey.s@clientdesk.ai',
-    stats: {
-      clientsAdded: 12,
-      clientsRemoved: 2,
-      docsCreated: 35,
-      docsEdited: 58,
-      onlineTime: '15h 24m',
-    },
-    lastActivity: 'Logged in 15 minutes ago',
-  },
-  {
-    name: 'Elena Petrova',
-    avatar: 'https://placehold.co/100x100.png',
-    email: 'elena.p@clientdesk.ai',
-    stats: {
-      clientsAdded: 8,
-      clientsRemoved: 1,
-      docsCreated: 22,
-      docsEdited: 41,
-      onlineTime: '12h 5m',
-    },
-    lastActivity: 'Edited a document 1 hour ago',
-  },
-  {
-    name: 'Dmitry Ivanov',
-    avatar: 'https://placehold.co/100x100.png',
-    email: 'dmitry.i@clientdesk.ai',
-    stats: {
-      clientsAdded: 15,
-      clientsRemoved: 0,
-      docsCreated: 40,
-      docsEdited: 72,
-      onlineTime: '20h 18m',
-    },
-    lastActivity: 'Added a new client 3 hours ago',
-  },
-];
+export default async function AnalyticsPage() {
+  await requireUser();
+  const db = await readDb();
 
-const chartData = employees.map(e => ({
-    name: e.name.split(' ')[0],
-    clients: e.stats.clientsAdded,
-    documents: e.stats.docsCreated
-}));
+  const paidDocumentIds = new Set(db.transactions.map((txn) => txn.documentId).filter(Boolean));
+  const stats = db.employees.map((employee) => {
+    const clients = db.clients.filter((client) => client.ownerId === employee.id);
+    const documents = db.documents.filter((document) => document.createdById === employee.id);
+    const revenue = db.transactions
+      .filter((txn) => txn.documentId && documents.some((document) => document.id === txn.documentId))
+      .reduce((sum, txn) => sum + txn.amount, 0);
+    const lastInteraction = db.interactions
+      .filter((interaction) => interaction.employeeId === employee.id)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 
-const chartConfig = {
-  clients: { label: 'Clients Added', color: 'hsl(var(--primary))' },
-  documents: { label: 'Documents Created', color: 'hsl(var(--accent))' },
-};
+    return {
+      employee,
+      clients: clients.length,
+      activeClients: clients.filter((client) => client.status === 'active').length,
+      documents: documents.length,
+      signed: documents.filter((document) => document.status === 'signed' || document.status === 'paid').length,
+      revenue,
+      lastActivity: lastInteraction?.createdAt,
+    };
+  });
 
-export default function AnalyticsPage() {
+  const chartData = stats.map((item) => ({
+    name: item.employee.name.split(' ')[0],
+    clients: item.clients,
+    documents: item.documents,
+  }));
+
+  const totalRevenue = db.transactions.filter((txn) => txn.amount > 0).reduce((sum, txn) => sum + txn.amount, 0);
+  const paidDocs = db.documents.filter((document) => document.status === 'paid').length;
+  const conversion = db.documents.length ? Math.round((paidDocs / db.documents.length) * 100) : 0;
+  const avgDeal = paidDocs ? Math.round(totalRevenue / paidDocs) : 0;
+
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <h1 className="text-3xl font-bold font-headline">Аналитика</h1>
-        <p className="text-muted-foreground">
-          Отслеживайте производительность и активность вашей команды.
-        </p>
+        <h1 className="font-headline text-3xl font-bold">Аналитика</h1>
+        <p className="text-muted-foreground">Данные считаются по текущему состоянию базы, без демо-заглушек.</p>
       </div>
-      
-      <Card>
-          <CardHeader>
-            <CardTitle>Обзор производительности</CardTitle>
-            <CardDescription>Сравнение ключевых показателей по сотрудникам.</CardDescription>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Поступления</CardTitle>
           </CardHeader>
-          <CardContent className="pl-2">
-            <ChartContainer config={chartConfig} className="h-[300px] w-full">
-              <ResponsiveContainer>
-                <BarChart data={chartData} margin={{ top: 20, right: 20, left: -10, bottom: 5 }}>
-                  <XAxis
-                    dataKey="name"
-                    stroke="#888888"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <YAxis
-                    stroke="#888888"
-                    fontSize={12}
-                    tickLine={false}
-                    axisLine={false}
-                    tickFormatter={(value) => `${value}`}
-                  />
-                  <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-                  <ChartLegend content={<ChartLegendContent />} />
-                  <Bar dataKey="clients" fill="var(--color-clients)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="documents" fill="var(--color-documents)" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </ChartContainer>
+          <CardContent>
+            <div className="text-2xl font-bold">{formatMoney(totalRevenue)}</div>
+            <p className="text-xs text-muted-foreground">Все платежи по клиентам</p>
           </CardContent>
         </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Конверсия в оплату</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{conversion}%</div>
+            <p className="text-xs text-muted-foreground">
+              Оплачено {paidDocs} из {db.documents.length} документов
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Средний чек</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{formatMoney(avgDeal)}</div>
+            <p className="text-xs text-muted-foreground">По оплаченным документам</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Показатели по сотрудникам</CardTitle>
+          <CardDescription>Клиенты в работе и созданные документы.</CardDescription>
+        </CardHeader>
+        <CardContent className="pl-2">
+          <TeamChart data={chartData} />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
           <CardTitle>Статистика по сотрудникам</CardTitle>
-          <CardDescription>Подробная информация о действиях каждого сотрудника.</CardDescription>
+          <CardDescription>Клиенты, документы и поступления по каждому менеджеру.</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
@@ -139,49 +110,57 @@ export default function AnalyticsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {employees.map((employee) => (
-                <TableRow key={employee.email}>
+              {stats.map((item) => (
+                <TableRow key={item.employee.id}>
                   <TableCell>
                     <div className="flex items-center gap-3">
                       <Avatar className="h-10 w-10 border">
-                        <AvatarImage src={employee.avatar} alt={employee.name} data-ai-hint="employee avatar" />
-                        <AvatarFallback>
-                          {employee.name.charAt(0)}
-                        </AvatarFallback>
+                        <AvatarImage src="https://placehold.co/100x100.png" alt={item.employee.name} />
+                        <AvatarFallback>{item.employee.name.charAt(0)}</AvatarFallback>
                       </Avatar>
                       <div>
-                        <div className="font-medium">{employee.name}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {employee.email}
-                        </div>
+                        <div className="font-medium">{item.employee.name}</div>
+                        <div className="text-sm text-muted-foreground">{item.employee.email}</div>
                       </div>
                     </div>
                   </TableCell>
                   <TableCell>
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                    <div className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
                       <div className="flex items-center gap-1.5">
-                        <UserPlus className="h-4 w-4 text-green-500"/> Добавлено клиентов: <span className="font-semibold">{employee.stats.clientsAdded}</span>
+                        <UserPlus className="h-4 w-4 text-green-500" /> Клиентов: <span className="font-semibold">{item.clients}</span>
                       </div>
-                       <div className="flex items-center gap-1.5">
-                        <UserMinus className="h-4 w-4 text-red-500"/> Удалено клиентов: <span className="font-semibold">{employee.stats.clientsRemoved}</span>
+                      <div className="flex items-center gap-1.5">
+                        <UserMinus className="h-4 w-4 text-red-500" /> Из них активных:{' '}
+                        <span className="font-semibold">{item.activeClients}</span>
                       </div>
-                       <div className="flex items-center gap-1.5">
-                        <FileUp className="h-4 w-4 text-blue-500"/> Создано документов: <span className="font-semibold">{employee.stats.docsCreated}</span>
+                      <div className="flex items-center gap-1.5">
+                        <FileUp className="h-4 w-4 text-blue-500" /> Документов: <span className="font-semibold">{item.documents}</span>
                       </div>
-                       <div className="flex items-center gap-1.5">
-                        <FileEdit className="h-4 w-4 text-yellow-500"/> Отредактировано: <span className="font-semibold">{employee.stats.docsEdited}</span>
+                      <div className="flex items-center gap-1.5">
+                        <FileEdit className="h-4 w-4 text-yellow-500" /> Подписано/оплачено:{' '}
+                        <span className="font-semibold">{item.signed}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Activity className="h-4 w-4 text-purple-500" /> Поступления:{' '}
+                        <span className="font-semibold">{formatMoney(item.revenue)}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-muted-foreground">
+                        Оплачено документов:{' '}
+                        <span className="font-semibold">
+                          {db.documents.filter((document) => document.createdById === item.employee.id && paidDocumentIds.has(document.id)).length}
+                        </span>
                       </div>
                     </div>
                   </TableCell>
                   <TableCell>
-                    <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-1.5 text-sm">
-                            <Clock className="h-4 w-4 text-muted-foreground"/> Время в сети: <Badge variant="outline">{employee.stats.onlineTime}</Badge>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <Activity className="h-3 w-3" />
-                            {employee.lastActivity}
-                        </div>
+                    <div className="flex flex-col gap-1 text-sm">
+                      <Badge variant="outline" className="w-fit">
+                        {item.employee.role === 'admin' ? 'Администратор' : 'Менеджер'}
+                      </Badge>
+                      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Clock className="h-3 w-3" />
+                        {item.lastActivity ? formatDateTime(item.lastActivity) : 'активности нет'}
+                      </span>
                     </div>
                   </TableCell>
                 </TableRow>

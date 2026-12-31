@@ -1,126 +1,113 @@
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import Link from 'next/link';
+import { PlusCircle } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { PlusCircle, Search, Filter } from 'lucide-react';
-import Link from 'next/link';
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuCheckboxItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ListFilters } from '@/components/list-filters';
+import { requireUser } from '@/lib/auth';
+import { readDb } from '@/lib/db';
+import { CLIENT_STATUS_LABELS, formatDate } from '@/lib/format';
+import type { ClientStatus } from '@/lib/types';
 
-const clients = [
-  { id: '1', name: 'Innovate Inc.', contact: 'Liam Johnson', email: 'liam@innovate.com', status: 'Active', avatar: 'https://placehold.co/100x100.png' },
-  { id: '2', name: 'Solutions Co.', contact: 'Olivia Smith', email: 'olivia@solutions.com', status: 'Active', avatar: 'https://placehold.co/100x100.png' },
-  { id: '3', name: 'Apex Enterprises', contact: 'Noah Williams', email: 'noah@apex.com', status: 'Inactive', avatar: 'https://placehold.co/100x100.png' },
-  { id: '4', name: 'Synergy Corp.', contact: 'Emma Brown', email: 'emma@synergy.com', status: 'Lead', avatar: 'https://placehold.co/100x100.png' },
-  { id: '5', name: 'Quantum Ltd.', contact: 'Ava Jones', email: 'ava@quantum.com', status: 'Active', avatar: 'https://placehold.co/100x100.png' },
-  { id: '6', name: 'Starlight LLC', contact: 'James Taylor', email: 'james@starlight.com', status: 'Lead', avatar: 'https://placehold.co/100x100.png' },
-];
+export default async function ClientsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; status?: string }>;
+}) {
+  await requireUser();
+  const { q = '', status = 'all' } = await searchParams;
+  const db = await readDb();
 
-export default function ClientsPage() {
-  const getBadgeVariant = (status: string) => {
-    switch (status) {
-      case 'Active':
-        return 'default';
-      case 'Lead':
-        return 'secondary';
-      case 'Inactive':
-        return 'outline';
-      default:
-        return 'outline';
-    }
-  }
+  const query = q.trim().toLowerCase();
+  const clients = db.clients.filter((client) => {
+    const matchesStatus = status === 'all' || client.status === status;
+    const matchesQuery =
+      !query ||
+      [client.name, client.contact, client.email, client.phone, client.inn]
+        .join(' ')
+        .toLowerCase()
+        .includes(query);
+    return matchesStatus && matchesQuery;
+  });
 
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between gap-4">
-            <div>
-                <CardTitle className="font-headline">Clients</CardTitle>
-                <CardDescription>
-                    Manage your clients and their information.
-                </CardDescription>
-            </div>
-            <Button asChild>
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <CardTitle className="font-headline">Клиенты</CardTitle>
+            <CardDescription>Найдено: {clients.length} из {db.clients.length}</CardDescription>
+          </div>
+          <Button asChild>
             <Link href="/clients/new">
-                <PlusCircle />
-                Add Client
+              <PlusCircle />
+              Добавить клиента
             </Link>
-            </Button>
+          </Button>
         </div>
-        <div className="flex items-center gap-2 pt-4">
-            <div className="relative flex-1">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-                type="search"
-                placeholder="Search clients..."
-                className="w-full rounded-lg bg-background pl-8"
-            />
-            </div>
-            <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="gap-1">
-                <Filter className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Filter</span>
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Filter by status</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuCheckboxItem checked>Active</DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem>Inactive</DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem>Lead</DropdownMenuCheckboxItem>
-            </DropdownMenuContent>
-            </DropdownMenu>
-        </div>
+        <ListFilters
+          basePath="/clients"
+          placeholder="Поиск по названию, контакту, ИНН…"
+          initialQuery={q}
+          initialStatus={status}
+          allLabel="Все статусы"
+          options={(Object.keys(CLIENT_STATUS_LABELS) as ClientStatus[]).map((value) => ({
+            value,
+            label: CLIENT_STATUS_LABELS[value],
+          }))}
+        />
       </CardHeader>
       <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Client</TableHead>
-              <TableHead className="hidden sm:table-cell">Contact Person</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="hidden md:table-cell">Email</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {clients.map(client => (
-              <TableRow key={client.id} className="group">
-                 <TableCell>
-                  <Link href={`/clients/${client.id}`} className="flex items-center gap-3">
-                    <Avatar className="h-9 w-9 border">
-                        <AvatarImage src={client.avatar} alt={client.name} data-ai-hint="company logo"/>
-                        <AvatarFallback>{client.name.charAt(0)}</AvatarFallback>
-                    </Avatar>
-                    <span className="font-medium group-hover:underline">{client.name}</span>
-                  </Link>
-                </TableCell>
-                <TableCell className="hidden sm:table-cell">{client.contact}</TableCell>
-                <TableCell>
-                  <Badge variant={getBadgeVariant(client.status)}>
-                    {client.status}
-                  </Badge>
-                </TableCell>
-                <TableCell className="hidden md:table-cell">{client.email}</TableCell>
+        {clients.length === 0 ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">
+            Ничего не найдено. Измените запрос или добавьте клиента.
+          </p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Клиент</TableHead>
+                <TableHead className="hidden sm:table-cell">Контакт</TableHead>
+                <TableHead>Статус</TableHead>
+                <TableHead className="hidden md:table-cell">ИНН</TableHead>
+                <TableHead className="hidden lg:table-cell">Добавлен</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {clients.map((client) => (
+                <TableRow key={client.id} className="group">
+                  <TableCell>
+                    <Link href={`/clients/${client.id}`} className="flex items-center gap-3">
+                      <Avatar className="h-9 w-9 border">
+                        <AvatarImage src="https://placehold.co/100x100.png" alt={client.name} />
+                        <AvatarFallback>{client.name.replace(/[«»]/g, '').charAt(0)}</AvatarFallback>
+                      </Avatar>
+                      <span>
+                        <span className="block font-medium group-hover:underline">{client.name}</span>
+                        <span className="block text-xs text-muted-foreground">{client.email}</span>
+                      </span>
+                    </Link>
+                  </TableCell>
+                  <TableCell className="hidden sm:table-cell">
+                    <span className="block">{client.contact}</span>
+                    <span className="block text-xs text-muted-foreground">{client.phone}</span>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={client.status === 'active' ? 'default' : client.status === 'lead' ? 'secondary' : 'outline'}>
+                      {CLIENT_STATUS_LABELS[client.status]}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell font-mono text-xs">
+                    {client.inn || '—'}
+                  </TableCell>
+                  <TableCell className="hidden lg:table-cell">{formatDate(client.createdAt)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
       </CardContent>
     </Card>
   );

@@ -1,121 +1,127 @@
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import Link from 'next/link';
+import { Download, FilePlus2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { FilePlus2, Search, Filter, Download } from 'lucide-react';
-import Link from 'next/link';
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuCheckboxItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DeleteDocumentButton } from '@/components/delete-document-button';
+import { DocumentStatusSelect } from '@/components/document-status-select';
+import { ListFilters } from '@/components/list-filters';
+import { requireUser } from '@/lib/auth';
+import { readDb } from '@/lib/db';
+import { DOC_STATUS_LABELS, DOC_STATUS_ORDER, formatDate, formatMoney } from '@/lib/format';
+import type { DocStatus } from '@/lib/types';
 
-const documents = [
-  { id: '1', title: 'Q2 Financial Report', client: 'Innovate Inc.', status: 'In Progress', date: '2023-06-30' },
-  { id: '2', title: 'Service Agreement', client: 'Solutions Co.', status: 'Signed', date: '2023-05-15' },
-  { id: '3', title: 'Project Proposal', client: 'Apex Enterprises', status: 'Paid', date: '2023-04-20' },
-  { id: '4', title: 'NDA', client: 'Synergy Corp.', status: 'Signed', date: '2023-03-10' },
-  { id: '5', title: 'Invoice #5678', client: 'Quantum Ltd.', status: 'Paid', date: '2023-06-01' },
-];
+export default async function DocumentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; status?: string }>;
+}) {
+  const user = await requireUser();
+  const { q = '', status = 'all' } = await searchParams;
+  const db = await readDb();
+  const clientsById = new Map(db.clients.map((client) => [client.id, client]));
 
-export default function DocumentsPage() {
-  const getBadgeVariant = (status: string) => {
-    switch (status) {
-      case 'Signed':
-        return 'default';
-      case 'Paid':
-        return 'secondary';
-      case 'In Progress':
-        return 'outline';
-      default:
-        return 'outline';
-    }
-  }
+  const query = q.trim().toLowerCase();
+  const documents = db.documents
+    .filter((document) => {
+      const matchesStatus = status === 'all' || document.status === status;
+      if (!matchesStatus) return false;
+      if (!query) return true;
+      const client = clientsById.get(document.clientId);
+      return [document.title, document.number, client?.name ?? ''].join(' ').toLowerCase().includes(query);
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const total = documents.reduce((sum, document) => sum + document.amount, 0);
 
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between gap-4">
-            <div>
-                <CardTitle className="font-headline">Documents</CardTitle>
-                <CardDescription>
-                    Manage all your client documents.
-                </CardDescription>
-            </div>
-            <Button asChild>
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <CardTitle className="font-headline">Документы</CardTitle>
+            <CardDescription>
+              {documents.length} документов на сумму {formatMoney(total)}
+            </CardDescription>
+          </div>
+          <Button asChild>
             <Link href="/documents/generate">
-                <FilePlus2 />
-                Generate Document
+              <FilePlus2 />
+              Создать документ
             </Link>
-            </Button>
+          </Button>
         </div>
-        <div className="flex items-center gap-2 pt-4">
-            <div className="relative flex-1">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-                type="search"
-                placeholder="Search documents..."
-                className="w-full rounded-lg bg-background pl-8"
-            />
-            </div>
-            <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="gap-1">
-                <Filter className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Filter</span>
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Filter by status</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuCheckboxItem>In Progress</DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem>Signed</DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem>Paid</DropdownMenuCheckboxItem>
-            </DropdownMenuContent>
-            </DropdownMenu>
-        </div>
+        <ListFilters
+          basePath="/documents"
+          placeholder="Поиск по названию, номеру, клиенту…"
+          initialQuery={q}
+          initialStatus={status}
+          allLabel="Все статусы"
+          options={DOC_STATUS_ORDER.map((value) => ({ value, label: DOC_STATUS_LABELS[value] }))}
+        />
       </CardHeader>
       <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Title</TableHead>
-              <TableHead className="hidden sm:table-cell">Client</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="hidden md:table-cell">Date</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {documents.map(doc => (
-              <TableRow key={doc.id}>
-                <TableCell className="font-medium">{doc.title}</TableCell>
-                <TableCell className="hidden sm:table-cell">{doc.client}</TableCell>
-                <TableCell>
-                  <Badge variant={getBadgeVariant(doc.status)}>{doc.status}</Badge>
-                </TableCell>
-                <TableCell className="hidden md:table-cell">{doc.date}</TableCell>
-                <TableCell className="text-right">
-                  <Button variant="ghost" size="icon">
-                    <Download className="h-4 w-4" />
-                    <span className="sr-only">Download PDF</span>
-                  </Button>
-                </TableCell>
+        {documents.length === 0 ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">Документов не найдено.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Документ</TableHead>
+                <TableHead className="hidden sm:table-cell">Клиент</TableHead>
+                <TableHead>Статус</TableHead>
+                <TableHead className="hidden md:table-cell text-right">Сумма</TableHead>
+                <TableHead className="hidden lg:table-cell">Дата</TableHead>
+                <TableHead className="text-right">Действия</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {documents.map((document) => {
+                const client = clientsById.get(document.clientId);
+                return (
+                  <TableRow key={document.id}>
+                    <TableCell>
+                      <Link href={`/documents/${document.id}`} className="font-medium hover:underline">
+                        {document.title}
+                      </Link>
+                      <div className="text-xs text-muted-foreground">{document.number}</div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      {client ? (
+                        <Link href={`/clients/${client.id}`} className="hover:underline">
+                          {client.name}
+                        </Link>
+                      ) : (
+                        '—'
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <DocumentStatusSelect documentId={document.id} status={document.status} />
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell text-right">
+                      {document.amount ? formatMoney(document.amount, document.currency) : '—'}
+                    </TableCell>
+                    <TableCell className="hidden lg:table-cell">{formatDate(document.createdAt)}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="icon" asChild>
+                          <Link href={`/documents/${document.id}?print=1`} target="_blank">
+                            <Download className="h-4 w-4" />
+                            <span className="sr-only">PDF</span>
+                          </Link>
+                        </Button>
+                        {user.role === 'admin' && (
+                          <DeleteDocumentButton documentId={document.id} afterDeleteHref="/documents" />
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
       </CardContent>
     </Card>
   );
