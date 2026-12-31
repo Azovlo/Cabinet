@@ -25,6 +25,7 @@ export interface Client {
   tags: string[];
   status: ClientStatus;
   note: string;
+  whatsappOptOut?: boolean;
   ownerId: string;
   createdAt: string;
   updatedAt: string;
@@ -107,6 +108,50 @@ export interface Transaction {
   appointmentId: string | null;
 }
 
+export type BroadcastStatus = 'draft' | 'sending' | 'done' | 'cancelled';
+
+export type RecipientStatus = 'pending' | 'sent' | 'failed' | 'skipped';
+
+export interface BroadcastAudience {
+  statuses: ClientStatus[];
+  tags: string[];
+  sources: ClientSource[];
+  clientIds: string[];
+}
+
+export interface Broadcast {
+  id: string;
+  title: string;
+  body: string;
+  audience: BroadcastAudience;
+  status: BroadcastStatus;
+  mode: string;
+  createdById: string;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface BroadcastRecipient {
+  id: string;
+  broadcastId: string;
+  clientId: string;
+  name: string;
+  phone: string;
+  text: string;
+  status: RecipientStatus;
+  skipReason: string;
+  error: string;
+  providerId: string;
+  sentAt: string | null;
+}
+
+export interface WhatsAppSettings {
+  signature: string;
+  quietFrom: number;
+  quietTo: number;
+  throttleMs: number;
+}
+
 export interface Company {
   name: string;
   legalName: string;
@@ -134,6 +179,9 @@ export interface DB {
   documents: DocumentRecord[];
   interactions: Interaction[];
   transactions: Transaction[];
+  broadcasts: Broadcast[];
+  broadcastRecipients: BroadcastRecipient[];
+  whatsapp: WhatsAppSettings;
   company: Company;
   seededAt: string;
 }

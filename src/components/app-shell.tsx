@@ -8,6 +8,7 @@ import {
   FileText,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
   Settings2,
   Users,
@@ -27,6 +28,7 @@ const navItems: { href: string; icon: LucideIcon; label: string; hint: string }[
   { href: '/schedule', icon: CalendarDays, label: 'Записи', hint: 'Календарь встреч' },
   { href: '/clients', icon: Users, label: 'Клиенты', hint: 'Карточки и история' },
   { href: '/documents', icon: FileText, label: 'Документы', hint: 'Договоры и счета' },
+  { href: '/broadcasts', icon: Megaphone, label: 'Рассылки', hint: 'WhatsApp клиентам' },
   { href: '/analytics', icon: BarChart3, label: 'Аналитика', hint: 'Доход и удержание' },
 ];
 

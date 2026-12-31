@@ -40,6 +40,9 @@ function normalize(db: DB): DB {
     documents: db.documents ?? [],
     interactions: db.interactions ?? [],
     transactions: (db.transactions ?? []).map((txn) => ({ ...txn, appointmentId: txn.appointmentId ?? null })),
+    broadcasts: db.broadcasts ?? [],
+    broadcastRecipients: db.broadcastRecipients ?? [],
+    whatsapp: db.whatsapp ?? { signature: '', quietFrom: 21, quietTo: 9, throttleMs: 1500 },
     clients: (db.clients ?? []).map((client) => ({
       ...client,
       tags: client.tags ?? [],
@@ -47,6 +50,7 @@ function normalize(db: DB): DB {
       birthDate: client.birthDate ?? '',
       source: client.source ?? 'other',
       note: client.note ?? '',
+      whatsappOptOut: client.whatsappOptOut ?? false,
     })),
   };
 }

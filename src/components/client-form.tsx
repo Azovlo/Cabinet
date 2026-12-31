@@ -31,6 +31,7 @@ export function ClientForm({ initial }: Props) {
     tags: initial?.tags.join(', ') ?? '',
     status: (initial?.status ?? 'lead') as ClientStatus,
     note: initial?.note ?? '',
+    whatsappOptOut: initial?.whatsappOptOut ?? false,
   });
 
   const set = (field: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -98,6 +99,21 @@ export function ClientForm({ initial }: Props) {
                 placeholder="С чем работает, что важно помнить, о чём договорились"
               />
             </div>
+            <label className="flex items-start gap-3 rounded-xl border border-white/10 bg-black/20 p-3">
+              <input
+                type="checkbox"
+                checked={form.whatsappOptOut}
+                onChange={(event) => setForm((prev) => ({ ...prev, whatsappOptOut: event.target.checked }))}
+                className="mt-0.5 h-4 w-4 accent-violet-500"
+              />
+              <span className="text-sm">
+                Не отправлять рассылки в WhatsApp
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  Клиент попросил не писать — он будет исключён из всех рассылок.
+                </span>
+              </span>
+            </label>
+
             <div className="grid gap-2">
               <Label htmlFor="tags">Теги</Label>
               <Input id="tags" value={form.tags} onChange={set('tags')} placeholder="постоянная, онлайн, пакет" />

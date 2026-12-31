@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Plus, Users } from 'lucide-react';
+import { Plus, Upload, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ClientCard, type ClientCardStats } from '@/components/client-card';
 import { ListFilters } from '@/components/list-filters';
@@ -73,11 +73,18 @@ export default async function ClientsPage({
             {clients.length} из {db.clients.length} карточек · {allTags.length} тегов
           </p>
         </div>
-        <Button asChild className="gap-1.5 rounded-xl">
-          <Link href="/clients/new">
-            <Plus className="h-4 w-4" /> Новый клиент
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" className="gap-1.5 rounded-xl border-white/10 bg-white/[0.03]">
+            <Link href="/clients/import">
+              <Upload className="h-4 w-4" /> Импорт номеров
+            </Link>
+          </Button>
+          <Button asChild className="gap-1.5 rounded-xl">
+            <Link href="/clients/new">
+              <Plus className="h-4 w-4" /> Новый клиент
+            </Link>
+          </Button>
+        </div>
       </header>
 
       <div className="glass fade-up rounded-2xl p-4" style={{ animationDelay: '80ms' }}>

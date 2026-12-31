@@ -19,6 +19,7 @@ export const clientInputSchema = z.object({
   tags: optionalText,
   status: z.enum(['active', 'lead', 'paused']),
   note: optionalText,
+  whatsappOptOut: z.boolean().optional().default(false),
   ownerId: z.string().optional(),
 });
 

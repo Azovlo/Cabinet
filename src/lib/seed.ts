@@ -11,12 +11,15 @@ import type {
   Employee,
   Interaction,
   Service,
+  Broadcast,
+  BroadcastRecipient,
   Task,
   Transaction,
+  WhatsAppSettings,
 } from './types';
 
 export const DEMO_PASSWORD = 'demo1234';
-export const DB_VERSION = 5;
+export const DB_VERSION = 7;
 
 const now = new Date();
 const iso = (date: Date) => date.toISOString();
@@ -74,6 +77,7 @@ interface SeedClient {
   tags: string[];
   status: Client['status'];
   note: string;
+  whatsappOptOut?: boolean;
   createdDaysAgo: number;
   visits: number;
 }
@@ -216,6 +220,7 @@ const seedClients: SeedClient[] = [
     tags: ['давно не была'],
     status: 'active',
     note: 'Прошли три встречи про границы на работе, дальше пропала из виду. Стоит мягко напомнить о себе.',
+    whatsappOptOut: true,
     createdDaysAgo: 150,
     visits: 3,
   },
@@ -246,6 +251,7 @@ const clients: Client[] = seedClients.map((seed) => ({
   tags: seed.tags,
   status: seed.status,
   note: seed.note,
+  whatsappOptOut: seed.whatsappOptOut ?? false,
   ownerId: 'emp_anna',
   createdAt: daysAgo(seed.createdDaysAgo),
   updatedAt: daysAgo(Math.max(1, Math.round(seed.createdDaysAgo / 8))),
@@ -468,6 +474,48 @@ const documents: DocumentRecord[] = [
   }
 });
 
+const whatsapp: WhatsAppSettings = {
+  signature: 'Анна Соколова · persona',
+  quietFrom: 21,
+  quietTo: 9,
+  throttleMs: 1500,
+};
+
+const broadcasts: Broadcast[] = [
+  {
+    id: 'bc_demo',
+    title: 'Напоминание о встречах на неделе',
+    body: 'Здравствуйте, {{имя}}! Напоминаю о нашей встрече. Если планы изменились — просто напишите, перенесём.',
+    audience: { statuses: ['active'], tags: [], sources: [], clientIds: [] },
+    status: 'done',
+    mode: 'link',
+    createdById: 'emp_anna',
+    createdAt: daysAgo(2),
+    finishedAt: daysAgo(2),
+  },
+];
+
+const broadcastRecipients: BroadcastRecipient[] = [
+  ['bcr_1', 'cl_anna', 'sent', ''],
+  ['bcr_2', 'cl_marina', 'sent', ''],
+  ['bcr_3', 'cl_irina', 'skipped', 'opt_out'],
+].map(([id, clientId, status, skipReason]) => {
+  const client = clientById.get(clientId as string)!;
+  return {
+    id: id as string,
+    broadcastId: 'bc_demo',
+    clientId: client.id,
+    name: client.name,
+    phone: client.phone,
+    text: `Здравствуйте, ${client.name.split(' ')[0]}! Напоминаю о нашей встрече. Если планы изменились — просто напишите, перенесём.`,
+    status: status as BroadcastRecipient['status'],
+    skipReason: skipReason as string,
+    error: '',
+    providerId: '',
+    sentAt: status === 'sent' ? daysAgo(2) : null,
+  };
+});
+
 export function buildSeed(): DB {
   return {
     version: DB_VERSION,
@@ -482,6 +530,9 @@ export function buildSeed(): DB {
     documents,
     interactions,
     transactions,
+    broadcasts,
+    broadcastRecipients,
+    whatsapp,
     company,
     seededAt: new Date().toISOString(),
   };

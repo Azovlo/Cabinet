@@ -10,6 +10,7 @@ import {
   Euro,
   FileText,
   MessageSquare,
+  MessageCircle,
   Pencil,
   Phone,
   Plus,
@@ -30,6 +31,8 @@ import { AppointmentForm } from '@/components/appointment-form';
 import { TaskList } from '@/components/task-list';
 import { useToast } from '@/hooks/use-toast';
 import { addInteractionAction, addTransactionAction } from '@/lib/actions/clients';
+import { setClientOptOutAction } from '@/lib/actions/broadcasts';
+import { renderMessage, waLink } from '@/lib/whatsapp';
 import {
   APPOINTMENT_STATUS_LABELS,
   CLIENT_SOURCE_LABELS,
@@ -165,6 +168,24 @@ export function ClientDetail({
     });
   };
 
+  const whatsappLink = waLink(
+    client.phone,
+    renderMessage('Здравствуйте, {{имя}}! ', client, {})
+  );
+
+  const toggleOptOut = () =>
+    startTransition(async () => {
+      const result = await setClientOptOutAction(client.id, !client.whatsappOptOut);
+      if (!result.ok) {
+        toast({ title: 'Не получилось', description: result.error, variant: 'destructive' });
+        return;
+      }
+      toast({
+        title: client.whatsappOptOut ? 'Клиент вернулся в рассылки' : 'Клиент исключён из рассылок',
+      });
+      router.refresh();
+    });
+
   const congratulate = () =>
     startTransition(async () => {
       const result = await addInteractionAction(
@@ -248,6 +269,11 @@ export function ClientDetail({
                 defaultClientId={client.id}
                 triggerLabel="Записать"
               />
+              <Button asChild variant="outline" className="rounded-xl border-emerald-400/30 bg-emerald-500/10 text-emerald-200">
+                <a href={whatsappLink} target="_blank" rel="noreferrer">
+                  <MessageCircle className="h-4 w-4" /> WhatsApp
+                </a>
+              </Button>
               <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03]">
                 <Link href={`/documents/generate?clientId=${client.id}`}>
                   <FileText className="h-4 w-4" /> Документ
@@ -265,7 +291,27 @@ export function ClientDetail({
               )}
             </div>
 
-            <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted-foreground">
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              {client.whatsappOptOut ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-1 text-amber-200">
+                  отписался от рассылок
+                  <button type="button" onClick={toggleOptOut} disabled={pending} className="underline hover:text-amber-100">
+                    вернуть
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={toggleOptOut}
+                  disabled={pending}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-muted-foreground transition hover:text-foreground"
+                >
+                  <MessageCircle className="h-3 w-3" /> исключить из рассылок
+                </button>
+              )}
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <Cake className="h-3.5 w-3.5" />
                 {client.birthDate ? `${birthdayLabel(client.birthDate)}${age ? ` · ${age} ${plural(age, 'год', 'года', 'лет')}` : ''}` : 'дата рождения не указана'}
